@@ -27,7 +27,6 @@
 | `notifications` | 14 | Сповіщення авторів про нові коментарі |
 | **Всього коментарів** | **400** (сер. **6.67**/пост) | Кореневі + вкладені відповіді (`parent_comment_id`), статуси `approved`/`pending`/`rejected` |
 
-> *[Місце для скріншота: головна сторінка `http://localhost:3000` зі списком постів, тегами та пагінацією]*
 ![posts](01_posts.png)
 
 ---
@@ -59,7 +58,7 @@
 ![post detail](02_post_detail.png)
 ![analytics](03_analytics.png)
 ![moderation](04_moderation.png)
-![moderation](05_moderation.png)
+![notifications](05_notifications.png)
 
 ---
 
