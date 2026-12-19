@@ -1,0 +1,13 @@
+{
+  "name": "blog-system-lab07",
+  "version": "1.0.0",
+  "description": "NoSQL Blog System on MongoDB 8.0 + Express (Lab 07)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "mongodb": "^6.12.0"
+  }
+}

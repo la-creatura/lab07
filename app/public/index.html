@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TechBlog UA — NoSQL Блог на MongoDB 8.0</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-logo">⚡</span>
+        <div>
+          <h1>TechBlog UA</h1>
+          <p class="subtitle">MongoDB 8.0 • Express REST API • TTL Cache</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs">
+        <button class="nav-btn active" data-tab="posts">Пости</button>
+        <button class="nav-btn" data-tab="analytics">Аналітика</button>
+        <button class="nav-btn" data-tab="moderation">Модерація</button>
+        <button class="nav-btn" data-tab="notifications">
+          Сповіщення <span id="notifBadge" class="badge hidden">0</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <span id="cacheBadge" class="cache-pill" title="Стан кешу останнього запиту">CACHE: —</span>
+        <button id="openCreateBtn" class="btn btn-primary">+ Новий пост</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB: POSTS -->
+    <section id="tab-posts" class="tab-panel active">
+      <div class="filters-card">
+        <div class="filters-row">
+          <input type="text" id="searchInput" class="input grow" placeholder="Пошук за назвою, текстом або тегом...">
+          <select id="categorySelect" class="input">
+            <option value="">Усі категорії</option>
+          </select>
+          <select id="sortSelect" class="input">
+            <option value="newest">Найновіші</option>
+            <option value="views">Найпопулярніші (перегляди)</option>
+            <option value="likes">Найбільше лайків</option>
+            <option value="comments">Найбільше коментарів</option>
+          </select>
+          <button id="searchBtn" class="btn btn-primary">Знайти</button>
+          <button id="resetFiltersBtn" class="btn btn-ghost">Скинути</button>
+        </div>
+
+        <div class="filters-secondary">
+          <div class="tag-cloud" id="tagCloud"></div>
+          <div class="geo-bar">
+            <span class="geo-label">📍 Геопошук:</span>
+            <button class="btn btn-sm btn-ghost" data-geo="25.3249,50.7472,Луцьк">Луцьк</button>
+            <button class="btn btn-sm btn-ghost" data-geo="30.5234,50.4501,Київ">Київ</button>
+            <button class="btn btn-sm btn-ghost" data-geo="24.0297,49.8397,Львів">Львів</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="activeFilterInfo" class="filter-info hidden"></div>
+      <div id="postsGrid" class="posts-grid"></div>
+      <div id="pagination" class="pagination"></div>
+    </section>
+
+    <!-- TAB: ANALYTICS -->
+    <section id="tab-analytics" class="tab-panel">
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div class="cache-panel">
+        <div>
+          <strong>Стан TTL-кешу API:</strong>
+          <span id="cacheStatsText">—</span>
+        </div>
+        <button id="clearCacheBtn" class="btn btn-sm btn-ghost">Очистити кеш</button>
+      </div>
+
+      <div class="charts-grid">
+        <div class="chart-card">
+          <h3>Топ-10 авторів за кількістю постів</h3>
+          <canvas id="authorsChart"></canvas>
+        </div>
+        <div class="chart-card">
+          <h3>Розподіл постів за категоріями</h3>
+          <canvas id="categoriesChart"></canvas>
+        </div>
+        <div class="chart-card">
+          <h3>Популярні теги</h3>
+          <canvas id="tagsChart"></canvas>
+        </div>
+        <div class="chart-card">
+          <h3>Статуси модерації коментарів</h3>
+          <canvas id="commentsChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: MODERATION -->
+    <section id="tab-moderation" class="tab-panel">
+      <div class="panel-header">
+        <h2>Модерація коментарів</h2>
+        <div class="btn-group">
+          <button class="btn btn-sm btn-primary mod-filter" data-status="pending">Очікують</button>
+          <button class="btn btn-sm btn-ghost mod-filter" data-status="approved">Схвалені</button>
+          <button class="btn btn-sm btn-ghost mod-filter" data-status="rejected">Відхилені</button>
+          <button class="btn btn-sm btn-ghost mod-filter" data-status="all">Усі</button>
+        </div>
+      </div>
+      <div id="moderationList" class="list-stack"></div>
+    </section>
+
+    <!-- TAB: NOTIFICATIONS -->
+    <section id="tab-notifications" class="tab-panel">
+      <div class="panel-header">
+        <h2>Сповіщення авторів</h2>
+        <button id="refreshNotifBtn" class="btn btn-sm btn-ghost">Оновити</button>
+      </div>
+      <div id="notificationsList" class="list-stack"></div>
+    </section>
+  </main>
+
+  <!-- POST DETAIL MODAL -->
+  <div id="postModal" class="modal hidden">
+    <div class="modal-backdrop" data-close="postModal"></div>
+    <div class="modal-dialog modal-lg">
+      <button class="modal-close" data-close="postModal">&times;</button>
+      <div id="postModalBody"></div>
+    </div>
+  </div>
+
+  <!-- CREATE POST MODAL -->
+  <div id="createModal" class="modal hidden">
+    <div class="modal-backdrop" data-close="createModal"></div>
+    <div class="modal-dialog">
+      <button class="modal-close" data-close="createModal">&times;</button>
+      <h2>Нова стаття</h2>
+      <form id="createPostForm" class="form-stack">
+        <label>
+          <span>Назва статті *</span>
+          <input type="text" name="title" class="input" required minlength="3" maxlength="200">
+        </label>
+        <div class="form-grid">
+          <label>
+            <span>Автор</span>
+            <select name="author_id" id="formAuthorSelect" class="input"></select>
+          </label>
+          <label>
+            <span>Категорія</span>
+            <select name="category_id" id="formCategorySelect" class="input"></select>
+          </label>
+        </div>
+        <div class="form-grid">
+          <label>
+            <span>Теги (через кому)</span>
+            <input type="text" name="tags" class="input" placeholder="mongodb, nodejs, caching">
+          </label>
+          <label>
+            <span>Місто (геолокація)</span>
+            <select name="cityPreset" class="input">
+              <option value="Луцьк|25.3249|50.7472">Луцьк</option>
+              <option value="Київ|30.5234|50.4501">Київ</option>
+              <option value="Львів|24.0297|49.8397">Львів</option>
+              <option value="Харків|36.2304|49.9935">Харків</option>
+              <option value="Одеса|30.7233|46.4825">Одеса</option>
+            </select>
+          </label>
+        </div>
+        <label>
+          <span>Короткий опис</span>
+          <input type="text" name="excerpt" class="input" placeholder="Коротке резюме статті...">
+        </label>
+        <label>
+          <span>Текст статті (мін. 50 символів) *</span>
+          <textarea name="content" class="input textarea" required minlength="50" rows="5"></textarea>
+        </label>
+        <div id="createFormError" class="form-error hidden"></div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-close="createModal">Скасувати</button>
+          <button type="submit" class="btn btn-primary">Опублікувати</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
